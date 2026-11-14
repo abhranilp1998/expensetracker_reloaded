@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:expensetracker_reloaded/routes/predictive_back.dart';
 import 'package:expensetracker_reloaded/services/app_settings.dart';
 
 /// Enumeration of available route animation variants
@@ -57,13 +58,20 @@ class AnimationVariants {
   static Route<dynamic> createRoute(Widget page) {
     // Settings > Enable Animations off: no transition at all (bug #11).
     if (!AppSettings.animations) {
-      return PageRouteBuilder(
+      return LedgerlyPageRoute(
         pageBuilder: (_, _, _) => page,
         transitionDuration: Duration.zero,
         reverseTransitionDuration: Duration.zero,
       );
     }
     return _routeBuilders[_currentType]!(page);
+  }
+
+  /// The transition of [type], for widgets that are not routes (the shell's
+  /// tab and Home back-swipe peek). `animation` 1 = at rest, 0 = gone.
+  static RouteTransitionsBuilder transitionFor(AnimationType type) {
+    final route = _routeBuilders[type]!(const SizedBox()) as PageRouteBuilder;
+    return route.transitionsBuilder;
   }
 
   /// Map of animation builders - one for each type
@@ -84,7 +92,7 @@ class AnimationVariants {
   /// ANIMATION 1: Fade + Slide (Original - smooth entry)
   /// ============================================================
   static Route<dynamic> _fadeSlideRoute(Widget page) {
-    return PageRouteBuilder(
+    return LedgerlyPageRoute(
       transitionDuration: const Duration(milliseconds: 450),
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -107,7 +115,7 @@ class AnimationVariants {
   /// ANIMATION 2: Slide from Left (quick, modern)
   /// ============================================================
   static Route<dynamic> _slideLeftRoute(Widget page) {
-    return PageRouteBuilder(
+    return LedgerlyPageRoute(
       transitionDuration: const Duration(milliseconds: 350),
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -128,7 +136,7 @@ class AnimationVariants {
   /// ANIMATION 3: Slide from Right (reverse direction)
   /// ============================================================
   static Route<dynamic> _slideRightRoute(Widget page) {
-    return PageRouteBuilder(
+    return LedgerlyPageRoute(
       transitionDuration: const Duration(milliseconds: 350),
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -149,7 +157,7 @@ class AnimationVariants {
   /// ANIMATION 4: Smooth Expand In (modern, subtle)
   /// ============================================================
   static Route<dynamic> _scaleRotateRoute(Widget page) {
-    return PageRouteBuilder(
+    return LedgerlyPageRoute(
       transitionDuration: const Duration(milliseconds: 450),
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -177,7 +185,7 @@ class AnimationVariants {
   /// ANIMATION 5: Smooth Vertical Swipe (modern, fluid)
   /// ============================================================
   static Route<dynamic> _morphingRoute(Widget page) {
-    return PageRouteBuilder(
+    return LedgerlyPageRoute(
       transitionDuration: const Duration(milliseconds: 500),
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -205,7 +213,7 @@ class AnimationVariants {
   /// ANIMATION 6: Slide + Fade Left (sleek, modern)
   /// ============================================================
   static Route<dynamic> _bouncyRoute(Widget page) {
-    return PageRouteBuilder(
+    return LedgerlyPageRoute(
       transitionDuration: const Duration(milliseconds: 400),
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -233,7 +241,7 @@ class AnimationVariants {
   /// ANIMATION 7: Slide + Fade Right (smooth, modern)
   /// ============================================================
   static Route<dynamic> _liquidRoute(Widget page) {
-    return PageRouteBuilder(
+    return LedgerlyPageRoute(
       transitionDuration: const Duration(milliseconds: 400),
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -281,7 +289,7 @@ class AnimationVariants {
   /// ANIMATION 8: Smooth Diagonal Swipe (flowing, elegant)
   /// ============================================================
   static Route<dynamic> _staggeredRoute(Widget page) {
-    return PageRouteBuilder(
+    return LedgerlyPageRoute(
       transitionDuration: const Duration(milliseconds: 500),
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -309,7 +317,7 @@ class AnimationVariants {
   /// ANIMATION 9: Smooth Scale Bloom (modern, bright entry)
   /// ============================================================
   static Route<dynamic> _kaleidoscopeRoute(Widget page) {
-    return PageRouteBuilder(
+    return LedgerlyPageRoute(
       transitionDuration: const Duration(milliseconds: 450),
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -337,7 +345,7 @@ class AnimationVariants {
   /// ANIMATION 10: Smooth Tilt Entry (sophisticated, modern)
   /// ============================================================
   static Route<dynamic> _elasticBounceRoute(Widget page) {
-    return PageRouteBuilder(
+    return LedgerlyPageRoute(
       transitionDuration: const Duration(milliseconds: 500),
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -617,6 +625,63 @@ class CustomAnimationRoute {
             position: animation.drive(slideTween),
             child: child,
           ),
+        );
+      },
+    );
+  }
+}
+
+/// Ledgerly's page route: opens with the user's chosen animation, and on
+/// Android follows the predictive back swipe with a the same style played in reverse.
+///
+/// * Opening: the chosen [AnimationType] transition, unchanged.
+/// * Back swipe (Android 14+): [RouteBackGestureListener] feeds the finger
+///   into the route animation; the selected style plays in reverse and the page
+///   behind shows. Let go early = slides back (cancel); far enough = pops.
+/// * Back without a swipe (button, Android 13): the style's exit, as before.
+/// * Reduce motion / animations off: no transition at all.
+class LedgerlyPageRoute<T> extends PageRouteBuilder<T> {
+  LedgerlyPageRoute({
+    required super.pageBuilder,
+    super.transitionsBuilder,
+    super.transitionDuration,
+    super.reverseTransitionDuration,
+    super.settings,
+  });
+
+  // Keeps the page's state when the wrapper switches between the opening
+  // animation and the back-swipe motion.
+  final GlobalKey _pageKey = GlobalKey(debugLabel: 'LedgerlyPageRoute.page');
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (Theme.of(context).platform != TargetPlatform.android) {
+      return super.buildTransitions(
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      );
+    }
+    child = KeyedSubtree(key: _pageKey, child: child);
+    // The selected style's own transition runs for opening AND for back:
+    // during a predictive swipe the route's animation value follows the
+    // finger (1 - progress), so the style plays in reverse under the finger;
+    // cancel animates it forward to rest, commit finishes the style's exit.
+    return RouteBackGestureListener(
+      route: this,
+      builder: (context, edge) {
+        if (reduceMotion(context)) return child;
+        return super.buildTransitions(
+          context,
+          animation,
+          secondaryAnimation,
+          child,
         );
       },
     );
