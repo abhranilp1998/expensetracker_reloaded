@@ -70,7 +70,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   Widget build(BuildContext context) {
     final all = ref.watch(allTransactionsProvider);
     ref.watch(currencyProvider); // rebuild on currency change
-    final now = ref.watch(clockProvider)();
+    final now =
+        ref.watch(currentDayProvider).value ?? ref.watch(clockProvider)();
     final theme = Theme.of(context);
 
     return Scaffold(

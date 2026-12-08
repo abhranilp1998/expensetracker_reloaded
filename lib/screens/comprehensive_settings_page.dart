@@ -1000,6 +1000,14 @@ class _PreferenceToggleState extends State<_PreferenceToggle>
   }
 
   @override
+  void didUpdateWidget(covariant _PreferenceToggle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      _value = widget.value;
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();

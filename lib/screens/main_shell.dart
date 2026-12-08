@@ -93,7 +93,10 @@ class _MainShellState extends ConsumerState<MainShell>
   @override
   bool handleStartBackGesture(PredictiveBackEvent backEvent) {
     final route = ModalRoute.of(context);
-    if (route == null || !route.isCurrent || reduceMotion(context)) {
+    if (route == null ||
+        !route.isCurrent ||
+        route.willHandlePopInternally ||
+        reduceMotion(context)) {
       return false;
     }
     setState(() {
@@ -197,6 +200,12 @@ class _MainShellState extends ConsumerState<MainShell>
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
+        // Drawers register local history on this route. Consume it before
+        // switching tabs or asking to quit, including the gesture fallback.
+        if (ModalRoute.of(context)?.willHandlePopInternally ?? false) {
+          Navigator.of(context).pop();
+          return;
+        }
         if (index != MainShell.homeIndex) {
           tabs.select(MainShell.homeIndex);
           return;
