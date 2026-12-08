@@ -18,9 +18,23 @@ queue; your decisions become **learned rules**. All data (including raw SMS) sta
 ```powershell
 cd "F:\Dev\Projects - The Hub\expensetracker_reloaded"
 flutter pub get
-flutter analyze   # 0 errors
-flutter test      # 167 tests
+flutter analyze --no-fatal-infos   # errors and warnings fail
+flutter test                      # unit and widget tests
 ```
+
+## Continuous integration
+
+[Flutter CI](.github/workflows/flutter-ci.yml) runs on every pull request and push to
+`master`, and supports manual runs after the workflow reaches the default branch.
+It uses Ubuntu 24.04 and Flutter **3.47.2** (Dart **3.13.2**), with separate
+**Analysis** and **Tests** checks. Dependencies are installed with
+`flutter pub get --enforce-lockfile` so CI uses the committed lockfile.
+
+Analysis runs `flutter analyze --no-pub --no-fatal-infos`: errors and warnings fail
+the check; existing informational lints remain visible without blocking it.
+Tests run `flutter test --no-pub --reporter expanded`, including the review
+regressions. The 16 optional animation-evidence render tests stay skipped unless
+`RENDER_EVIDENCE` is set; they are not part of the normal acceptance suite.
 
 ## Run on a physical phone over USB (Windows)
 
