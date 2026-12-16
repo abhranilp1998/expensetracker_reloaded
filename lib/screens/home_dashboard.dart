@@ -397,6 +397,7 @@ class _HomeDashboardState extends ConsumerState<HomeDashboard>
           amountMinor: entry.amountMinor,
           type: entry.type,
           note: entry.note,
+          category: entry.category,
         );
     if (mounted) _pulseTotal();
   }

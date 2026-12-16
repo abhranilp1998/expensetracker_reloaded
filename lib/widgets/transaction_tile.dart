@@ -5,6 +5,8 @@ import 'package:expensetracker_reloaded/data/txn_view.dart';
 import 'package:expensetracker_reloaded/utils/money.dart';
 import 'package:expensetracker_reloaded/widgets/transaction_actions.dart';
 import 'package:expensetracker_reloaded/providers/providers.dart';
+import '../domain/categories/transaction_category.dart';
+import '../theme/transaction_palette.dart';
 
 /// List tile for one transaction, used on Home, Activity and Insights.
 /// Tap = edit, long-press = Edit/Delete menu (when the row has an 'id').
@@ -31,18 +33,25 @@ class TransactionTile extends ConsumerStatefulWidget {
 class _TransactionTileState extends ConsumerState<TransactionTile> {
   bool _isPressed = false;
 
-  // Colour encodes direction only (bug #17): every expense uses the same red,
-  // every income the same teal. Both come from the original tile palette.
-  static const debitColor = Color(0xFFFF6B6B);
-  static const creditColor = Color(0xFF4ECDC4);
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     ref.watch(currencyProvider); // rebuild on currency change
     final isCredit = widget.transaction['type'] == 'credit';
-    final tileColor = isCredit ? creditColor : debitColor;
+    final category = TransactionCategory.fromId(
+      widget.transaction['category'] as String?,
+    );
+    final needsReview = widget.transaction['status'] == 'review';
+    final tileColor = TransactionPalette.accent(
+      category,
+      theme.brightness,
+      needsReview: needsReview,
+    );
+    final amountColor = TransactionPalette.direction(
+      isCredit ? 'credit' : 'debit',
+      theme.brightness,
+    );
     final hasId = widget.transaction['id'] != null;
     final amountMinor =
         widget.transaction['amountMinor'] as int? ??
@@ -89,7 +98,9 @@ class _TransactionTileState extends ConsumerState<TransactionTile> {
                       : null,
                 ),
                 child: Icon(
-                  isCredit ? Icons.arrow_upward : Icons.arrow_downward,
+                  needsReview
+                      ? Icons.help_outline
+                      : TransactionPalette.icon(category),
                   color: tileColor,
                   size: 20,
                 ),
@@ -108,6 +119,11 @@ class _TransactionTileState extends ConsumerState<TransactionTile> {
                       ),
                       maxLines: widget.compact ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${needsReview ? 'Needs review · ' : ''}${category.label} · ${isCredit ? 'Income ↑' : 'Expense ↓'}',
+                      style: TextStyle(color: tileColor, fontSize: 12),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -131,7 +147,7 @@ class _TransactionTileState extends ConsumerState<TransactionTile> {
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
-                  color: tileColor,
+                  color: amountColor,
                 ),
               ),
             ],

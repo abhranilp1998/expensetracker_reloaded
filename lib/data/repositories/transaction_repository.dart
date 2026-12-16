@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/sms/sms_template.dart';
+import '../../domain/categories/transaction_category.dart';
 import '../db/app_database.dart';
 
 typedef Clock = DateTime Function();
@@ -20,11 +21,13 @@ class NewTxn {
   final String status;
   final String? templateKey;
   final double? confidence;
+  final TransactionCategory? category;
 
   const NewTxn({
     this.status = 'confirmed',
     this.templateKey,
     this.confidence,
+    this.category,
     required this.amountMinor,
     required this.type,
     required this.source,
@@ -49,8 +52,17 @@ class TransactionRepository {
 
   int get _nowMs => _clock().toUtc().millisecondsSinceEpoch;
 
-  TransactionsCompanion _companion(NewTxn t) {
+  TransactionsCompanion _companion(
+    NewTxn t,
+    Map<String, String> categoryRules,
+  ) {
     final now = _nowMs;
+    final match = recognizeCategory(
+      merchant: t.merchant,
+      manualNote: t.source == 'manual' ? t.note : null,
+      override: t.category,
+      merchantRules: categoryRules,
+    );
     return TransactionsCompanion.insert(
       id: _uuid.v4(),
       amountMinor: t.amountMinor,
@@ -65,6 +77,8 @@ class TransactionRepository {
       status: Value(t.status),
       templateKey: Value(t.templateKey),
       confidence: Value(t.confidence),
+      category: Value(match.category.name),
+      categoryOrigin: Value(match.origin),
       createdAt: now,
       updatedAt: now,
     );
@@ -98,17 +112,20 @@ class TransactionRepository {
               .getSingleOrNull();
       if (sameSms != null) return false;
     }
-    await _db.into(_db.transactions).insert(_companion(t));
+    await _db
+        .into(_db.transactions)
+        .insert(_companion(t, await activeCategoryRules()));
     return true;
   });
 
   /// Bulk insert ignoring duplicates. Returns the number of new rows.
   Future<int> insertAll(Iterable<NewTxn> items) async {
     final before = await count(includeDeleted: true);
+    final rules = await activeCategoryRules();
     await _db.batch((b) {
       b.insertAll(
         _db.transactions,
-        items.map(_companion).toList(),
+        items.map((t) => _companion(t, rules)).toList(),
         mode: InsertMode.insertOrIgnore,
       );
     });
@@ -169,20 +186,38 @@ class TransactionRepository {
     String? type,
     String? note,
     String? merchant,
-  }) => (_db.update(_db.transactions)..where((x) => x.id.equals(id))).write(
-    TransactionsCompanion(
-      amountMinor: Value.absentIfNull(amountMinor),
-      type: Value.absentIfNull(type),
-      note: Value.absentIfNull(note),
-      merchant: Value.absentIfNull(merchant),
-      updatedAt: Value(_nowMs),
-      syncStatus: const Value('pending'),
-    ),
-  );
+  }) => _db.transaction(() async {
+    final row = await byId(id);
+    if (row == null || row.deleted) return;
+    final match = recognizeCategory(
+      merchant: merchant ?? row.merchant,
+      manualNote: row.source == 'manual' ? (note ?? row.note) : null,
+      override: row.categoryOrigin == 'user'
+          ? TransactionCategory.fromId(row.category)
+          : null,
+      merchantRules: await activeCategoryRules(),
+    );
+    await (_db.update(_db.transactions)..where((x) => x.id.equals(id))).write(
+      TransactionsCompanion(
+        amountMinor: Value.absentIfNull(amountMinor),
+        type: Value.absentIfNull(type),
+        note: Value.absentIfNull(note),
+        merchant: Value.absentIfNull(merchant),
+        category: Value(match.category.name),
+        categoryOrigin: Value(match.origin),
+        updatedAt: Value(_nowMs),
+        syncStatus: const Value('pending'),
+      ),
+    );
+  });
 
   Future<TxnRow?> byId(String id) => (_db.select(
     _db.transactions,
   )..where((x) => x.id.equals(id))).getSingleOrNull();
+
+  Future<TxnRow?> byDedupeHash(String hash) => (_db.select(
+    _db.transactions,
+  )..where((x) => x.dedupeHash.equals(hash))).getSingleOrNull();
 
   /// Edits a transaction from the edit sheet. Unlike [updateTxn], a null
   /// [note] clears the note. Totals update via the watch streams.
@@ -191,15 +226,42 @@ class TransactionRepository {
     required int amountMinor,
     required String type,
     String? note,
-  }) => (_db.update(_db.transactions)..where((x) => x.id.equals(id))).write(
-    TransactionsCompanion(
-      amountMinor: Value(amountMinor),
-      type: Value(type),
-      note: Value(note),
-      updatedAt: Value(_nowMs),
-      syncStatus: const Value('pending'),
-    ),
-  );
+    TransactionCategory? category,
+    bool autoCategory = false,
+    bool rememberCategory = false,
+  }) => _db.transaction(() async {
+    final row = await byId(id);
+    if (row == null || row.deleted) return;
+    final key = merchantCategoryKey(row.merchant);
+    if (rememberCategory && key.isNotEmpty) {
+      if (category == null) {
+        await deleteCategoryRule(key);
+      } else {
+        await saveCategoryRule(key, category);
+      }
+    }
+    final match = recognizeCategory(
+      merchant: row.merchant,
+      manualNote: row.source == 'manual' ? note : null,
+      override:
+          category ??
+          (!autoCategory && row.categoryOrigin == 'user'
+              ? TransactionCategory.fromId(row.category)
+              : null),
+      merchantRules: await activeCategoryRules(),
+    );
+    await (_db.update(_db.transactions)..where((x) => x.id.equals(id))).write(
+      TransactionsCompanion(
+        amountMinor: Value(amountMinor),
+        type: Value(type),
+        note: Value(note),
+        category: Value(match.category.name),
+        categoryOrigin: Value(match.origin),
+        updatedAt: Value(_nowMs),
+        syncStatus: const Value('pending'),
+      ),
+    );
+  });
 
   /// Manually entered transaction. Pass [amountMinor] (exact paise) when you
   /// have it; [amount] in rupees is kept for older callers.
@@ -209,6 +271,7 @@ class TransactionRepository {
     String type = 'debit',
     String? note,
     DateTime? at,
+    TransactionCategory? category,
   }) {
     assert(amount != null || amountMinor != null, 'amount required');
     final when = at ?? _clock();
@@ -220,6 +283,7 @@ class TransactionRepository {
         source: 'manual',
         occurredAt: when,
         note: note,
+        category: category,
         dedupeHash: 'manual:${_uuid.v4()}',
       ),
     );
@@ -292,6 +356,37 @@ class TransactionRepository {
   );
 
   // ---- Learned rules ------------------------------------------------------
+
+  Future<Map<String, String>> activeCategoryRules() async {
+    final rows = await _db.select(_db.categoryRules).get();
+    return {for (final row in rows) row.merchantKey: row.category};
+  }
+
+  Future<void> saveCategoryRule(
+    String merchant,
+    TransactionCategory category,
+  ) async {
+    final key = merchantCategoryKey(merchant);
+    if (key.isEmpty) {
+      throw ArgumentError.value(merchant, 'merchant', 'Merchant required');
+    }
+    await _db
+        .into(_db.categoryRules)
+        .insertOnConflictUpdate(
+          CategoryRulesCompanion.insert(
+            merchantKey: key,
+            category: category.name,
+            updatedAt: _nowMs,
+          ),
+        );
+  }
+
+  Future<void> deleteCategoryRule(String merchant) async {
+    final key = merchantCategoryKey(merchant);
+    await (_db.delete(
+      _db.categoryRules,
+    )..where((r) => r.merchantKey.equals(key))).go();
+  }
 
   Future<void> upsertRule({
     required String templateKey,

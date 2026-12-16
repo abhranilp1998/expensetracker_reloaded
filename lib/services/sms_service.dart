@@ -37,9 +37,9 @@ class SmsService {
     if (body == null || body.isEmpty) return;
     try {
       // Background isolate: load the user's currency for the notification.
-      Money.code =
-          (await SharedPreferences.getInstance()).getString('userCurrency') ??
-          Money.code;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      Money.code = prefs.getString('userCurrency') ?? Money.code;
       final p = await ingestSms(
         TransactionRepository(appDatabase),
         body: body,
@@ -52,9 +52,11 @@ class SmsService {
         await NotificationService.show(
           p.decision == Decision.review
               ? 'Needs review'
-              : 'Transaction detected',
+              : '${p.category.label} · ${p.type.name == 'credit' ? 'Income' : 'Expense'} detected',
           describe(p),
           key: p.dedupeHash,
+          category: p.category,
+          needsReview: p.decision == Decision.review,
           payload: p.decision == Decision.review
               ? NotificationService.reviewPayload
               : null,

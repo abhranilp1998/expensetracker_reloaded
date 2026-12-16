@@ -9,6 +9,8 @@ queue; your decisions become **learned rules**. All data (including raw SMS) sta
 - Functional spec (screens, rules, settings, privacy): [`docs/FUNCTIONAL_SPEC.md`](docs/FUNCTIONAL_SPEC.md)
 - Developer handoff (architecture, tests, release, open items): [`docs/HANDOFF.md`](docs/HANDOFF.md)
 - Sideload / permission troubleshooting: [`docs/SIDELOAD_ANDROID.md`](docs/SIDELOAD_ANDROID.md)
+- Transaction categories, shared palettes and notification capabilities: [`docs/TRANSACTION_CATEGORIES_AND_NOTIFICATIONS.md`](docs/TRANSACTION_CATEGORIES_AND_NOTIFICATIONS.md)
+- GitHub APK builds, release signing and tag publication: [`docs/RELEASING.md`](docs/RELEASING.md)
 
 ## Prerequisites
 
@@ -35,6 +37,11 @@ the check; existing informational lints remain visible without blocking it.
 Tests run `flutter test --no-pub --reporter expanded`, including the review
 regressions. The 16 optional animation-evidence render tests stay skipped unless
 `RENDER_EVIDENCE` is set; they are not part of the normal acceptance suite.
+
+After analysis and tests pass, **Android APKs** builds ARM64 and universal test
+artifacts. Version-tag pushes use the original signing key and publish verified,
+checksummed APKs to GitHub Releases. See [release setup](docs/RELEASING.md) for the
+four required secrets and version-code rules. Manual runs build test APKs only.
 
 ## Run on a physical phone over USB (Windows)
 

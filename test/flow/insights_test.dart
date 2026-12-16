@@ -1,6 +1,7 @@
 import 'package:expensetracker_reloaded/data/db/app_database.dart';
 import 'package:expensetracker_reloaded/domain/summary/insights.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:expensetracker_reloaded/domain/categories/transaction_category.dart';
 
 TxnRow row({
   required int amountMinor,
@@ -24,6 +25,8 @@ TxnRow row({
     schemaVersion: 1,
     status: 'confirmed',
     merchant: merchant,
+    category: recognizeCategory(merchant: merchant).category.name,
+    categoryOrigin: 'recognized',
   );
 }
 
@@ -71,8 +74,8 @@ void main() {
     expect(insights.today.spent, 700);
     expect(insights.today.income, 1000);
     expect(insights.yesterday.spent, 300);
-    expect(insights.byCategory['Swiggy'], 500);
-    expect(insights.byCategory['Uber'], 200);
+    expect(insights.byCategory['Food & dining'], 500);
+    expect(insights.byCategory['Transport'], 200);
     expect(insights.topDebits.first.merchant, 'Swiggy');
     expect(insights.byHour[15], 500);
     expect(insights.vsYesterdayPct, closeTo(133.33, 0.1));
@@ -85,6 +88,6 @@ void main() {
       at: DateTime(2026, 1, 1),
       id: 'z',
     );
-    expect(categoryLabel(r), 'Manual');
+    expect(categoryLabel(r), 'Other');
   });
 }

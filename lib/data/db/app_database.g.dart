@@ -203,6 +203,30 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('other'),
+  );
+  static const VerificationMeta _categoryOriginMeta = const VerificationMeta(
+    'categoryOrigin',
+  );
+  @override
+  late final GeneratedColumn<String> categoryOrigin = GeneratedColumn<String>(
+    'category_origin',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('fallback'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -223,6 +247,8 @@ class $TransactionsTable extends Transactions
     status,
     templateKey,
     confidence,
+    category,
+    categoryOrigin,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -366,6 +392,21 @@ class $TransactionsTable extends Transactions
         confidence.isAcceptableOrUnknown(data['confidence']!, _confidenceMeta),
       );
     }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
+    if (data.containsKey('category_origin')) {
+      context.handle(
+        _categoryOriginMeta,
+        categoryOrigin.isAcceptableOrUnknown(
+          data['category_origin']!,
+          _categoryOriginMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -447,6 +488,14 @@ class $TransactionsTable extends Transactions
         DriftSqlType.double,
         data['${effectivePrefix}confidence'],
       ),
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      categoryOrigin: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_origin'],
+      )!,
     );
   }
 
@@ -475,6 +524,8 @@ class TxnRow extends DataClass implements Insertable<TxnRow> {
   final String status;
   final String? templateKey;
   final double? confidence;
+  final String category;
+  final String categoryOrigin;
   const TxnRow({
     required this.id,
     required this.amountMinor,
@@ -494,6 +545,8 @@ class TxnRow extends DataClass implements Insertable<TxnRow> {
     required this.status,
     this.templateKey,
     this.confidence,
+    required this.category,
+    required this.categoryOrigin,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -528,6 +581,8 @@ class TxnRow extends DataClass implements Insertable<TxnRow> {
     if (!nullToAbsent || confidence != null) {
       map['confidence'] = Variable<double>(confidence);
     }
+    map['category'] = Variable<String>(category);
+    map['category_origin'] = Variable<String>(categoryOrigin);
     return map;
   }
 
@@ -561,6 +616,8 @@ class TxnRow extends DataClass implements Insertable<TxnRow> {
       confidence: confidence == null && nullToAbsent
           ? const Value.absent()
           : Value(confidence),
+      category: Value(category),
+      categoryOrigin: Value(categoryOrigin),
     );
   }
 
@@ -588,6 +645,8 @@ class TxnRow extends DataClass implements Insertable<TxnRow> {
       status: serializer.fromJson<String>(json['status']),
       templateKey: serializer.fromJson<String?>(json['templateKey']),
       confidence: serializer.fromJson<double?>(json['confidence']),
+      category: serializer.fromJson<String>(json['category']),
+      categoryOrigin: serializer.fromJson<String>(json['categoryOrigin']),
     );
   }
   @override
@@ -612,6 +671,8 @@ class TxnRow extends DataClass implements Insertable<TxnRow> {
       'status': serializer.toJson<String>(status),
       'templateKey': serializer.toJson<String?>(templateKey),
       'confidence': serializer.toJson<double?>(confidence),
+      'category': serializer.toJson<String>(category),
+      'categoryOrigin': serializer.toJson<String>(categoryOrigin),
     };
   }
 
@@ -634,6 +695,8 @@ class TxnRow extends DataClass implements Insertable<TxnRow> {
     String? status,
     Value<String?> templateKey = const Value.absent(),
     Value<double?> confidence = const Value.absent(),
+    String? category,
+    String? categoryOrigin,
   }) => TxnRow(
     id: id ?? this.id,
     amountMinor: amountMinor ?? this.amountMinor,
@@ -653,6 +716,8 @@ class TxnRow extends DataClass implements Insertable<TxnRow> {
     status: status ?? this.status,
     templateKey: templateKey.present ? templateKey.value : this.templateKey,
     confidence: confidence.present ? confidence.value : this.confidence,
+    category: category ?? this.category,
+    categoryOrigin: categoryOrigin ?? this.categoryOrigin,
   );
   TxnRow copyWithCompanion(TransactionsCompanion data) {
     return TxnRow(
@@ -688,6 +753,10 @@ class TxnRow extends DataClass implements Insertable<TxnRow> {
       confidence: data.confidence.present
           ? data.confidence.value
           : this.confidence,
+      category: data.category.present ? data.category.value : this.category,
+      categoryOrigin: data.categoryOrigin.present
+          ? data.categoryOrigin.value
+          : this.categoryOrigin,
     );
   }
 
@@ -711,7 +780,9 @@ class TxnRow extends DataClass implements Insertable<TxnRow> {
           ..write('schemaVersion: $schemaVersion, ')
           ..write('status: $status, ')
           ..write('templateKey: $templateKey, ')
-          ..write('confidence: $confidence')
+          ..write('confidence: $confidence, ')
+          ..write('category: $category, ')
+          ..write('categoryOrigin: $categoryOrigin')
           ..write(')'))
         .toString();
   }
@@ -736,6 +807,8 @@ class TxnRow extends DataClass implements Insertable<TxnRow> {
     status,
     templateKey,
     confidence,
+    category,
+    categoryOrigin,
   );
   @override
   bool operator ==(Object other) =>
@@ -758,7 +831,9 @@ class TxnRow extends DataClass implements Insertable<TxnRow> {
           other.schemaVersion == this.schemaVersion &&
           other.status == this.status &&
           other.templateKey == this.templateKey &&
-          other.confidence == this.confidence);
+          other.confidence == this.confidence &&
+          other.category == this.category &&
+          other.categoryOrigin == this.categoryOrigin);
 }
 
 class TransactionsCompanion extends UpdateCompanion<TxnRow> {
@@ -780,6 +855,8 @@ class TransactionsCompanion extends UpdateCompanion<TxnRow> {
   final Value<String> status;
   final Value<String?> templateKey;
   final Value<double?> confidence;
+  final Value<String> category;
+  final Value<String> categoryOrigin;
   final Value<int> rowid;
   const TransactionsCompanion({
     this.id = const Value.absent(),
@@ -800,6 +877,8 @@ class TransactionsCompanion extends UpdateCompanion<TxnRow> {
     this.status = const Value.absent(),
     this.templateKey = const Value.absent(),
     this.confidence = const Value.absent(),
+    this.category = const Value.absent(),
+    this.categoryOrigin = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TransactionsCompanion.insert({
@@ -821,6 +900,8 @@ class TransactionsCompanion extends UpdateCompanion<TxnRow> {
     this.status = const Value.absent(),
     this.templateKey = const Value.absent(),
     this.confidence = const Value.absent(),
+    this.category = const Value.absent(),
+    this.categoryOrigin = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        amountMinor = Value(amountMinor),
@@ -849,6 +930,8 @@ class TransactionsCompanion extends UpdateCompanion<TxnRow> {
     Expression<String>? status,
     Expression<String>? templateKey,
     Expression<double>? confidence,
+    Expression<String>? category,
+    Expression<String>? categoryOrigin,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -870,6 +953,8 @@ class TransactionsCompanion extends UpdateCompanion<TxnRow> {
       if (status != null) 'status': status,
       if (templateKey != null) 'template_key': templateKey,
       if (confidence != null) 'confidence': confidence,
+      if (category != null) 'category': category,
+      if (categoryOrigin != null) 'category_origin': categoryOrigin,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -893,6 +978,8 @@ class TransactionsCompanion extends UpdateCompanion<TxnRow> {
     Value<String>? status,
     Value<String?>? templateKey,
     Value<double?>? confidence,
+    Value<String>? category,
+    Value<String>? categoryOrigin,
     Value<int>? rowid,
   }) {
     return TransactionsCompanion(
@@ -914,6 +1001,8 @@ class TransactionsCompanion extends UpdateCompanion<TxnRow> {
       status: status ?? this.status,
       templateKey: templateKey ?? this.templateKey,
       confidence: confidence ?? this.confidence,
+      category: category ?? this.category,
+      categoryOrigin: categoryOrigin ?? this.categoryOrigin,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -975,6 +1064,12 @@ class TransactionsCompanion extends UpdateCompanion<TxnRow> {
     if (confidence.present) {
       map['confidence'] = Variable<double>(confidence.value);
     }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (categoryOrigin.present) {
+      map['category_origin'] = Variable<String>(categoryOrigin.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1002,6 +1097,8 @@ class TransactionsCompanion extends UpdateCompanion<TxnRow> {
           ..write('status: $status, ')
           ..write('templateKey: $templateKey, ')
           ..write('confidence: $confidence, ')
+          ..write('category: $category, ')
+          ..write('categoryOrigin: $categoryOrigin, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1570,11 +1667,286 @@ class LearnedRulesCompanion extends UpdateCompanion<RuleRow> {
   }
 }
 
+class $CategoryRulesTable extends CategoryRules
+    with TableInfo<$CategoryRulesTable, CategoryRuleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CategoryRulesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _merchantKeyMeta = const VerificationMeta(
+    'merchantKey',
+  );
+  @override
+  late final GeneratedColumn<String> merchantKey = GeneratedColumn<String>(
+    'merchant_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [merchantKey, category, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'category_rules';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CategoryRuleRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('merchant_key')) {
+      context.handle(
+        _merchantKeyMeta,
+        merchantKey.isAcceptableOrUnknown(
+          data['merchant_key']!,
+          _merchantKeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_merchantKeyMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {merchantKey};
+  @override
+  CategoryRuleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CategoryRuleRow(
+      merchantKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}merchant_key'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CategoryRulesTable createAlias(String alias) {
+    return $CategoryRulesTable(attachedDatabase, alias);
+  }
+}
+
+class CategoryRuleRow extends DataClass implements Insertable<CategoryRuleRow> {
+  final String merchantKey;
+  final String category;
+  final int updatedAt;
+  const CategoryRuleRow({
+    required this.merchantKey,
+    required this.category,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['merchant_key'] = Variable<String>(merchantKey);
+    map['category'] = Variable<String>(category);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  CategoryRulesCompanion toCompanion(bool nullToAbsent) {
+    return CategoryRulesCompanion(
+      merchantKey: Value(merchantKey),
+      category: Value(category),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory CategoryRuleRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CategoryRuleRow(
+      merchantKey: serializer.fromJson<String>(json['merchantKey']),
+      category: serializer.fromJson<String>(json['category']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'merchantKey': serializer.toJson<String>(merchantKey),
+      'category': serializer.toJson<String>(category),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  CategoryRuleRow copyWith({
+    String? merchantKey,
+    String? category,
+    int? updatedAt,
+  }) => CategoryRuleRow(
+    merchantKey: merchantKey ?? this.merchantKey,
+    category: category ?? this.category,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  CategoryRuleRow copyWithCompanion(CategoryRulesCompanion data) {
+    return CategoryRuleRow(
+      merchantKey: data.merchantKey.present
+          ? data.merchantKey.value
+          : this.merchantKey,
+      category: data.category.present ? data.category.value : this.category,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryRuleRow(')
+          ..write('merchantKey: $merchantKey, ')
+          ..write('category: $category, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(merchantKey, category, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CategoryRuleRow &&
+          other.merchantKey == this.merchantKey &&
+          other.category == this.category &&
+          other.updatedAt == this.updatedAt);
+}
+
+class CategoryRulesCompanion extends UpdateCompanion<CategoryRuleRow> {
+  final Value<String> merchantKey;
+  final Value<String> category;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const CategoryRulesCompanion({
+    this.merchantKey = const Value.absent(),
+    this.category = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CategoryRulesCompanion.insert({
+    required String merchantKey,
+    required String category,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : merchantKey = Value(merchantKey),
+       category = Value(category),
+       updatedAt = Value(updatedAt);
+  static Insertable<CategoryRuleRow> custom({
+    Expression<String>? merchantKey,
+    Expression<String>? category,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (merchantKey != null) 'merchant_key': merchantKey,
+      if (category != null) 'category': category,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CategoryRulesCompanion copyWith({
+    Value<String>? merchantKey,
+    Value<String>? category,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return CategoryRulesCompanion(
+      merchantKey: merchantKey ?? this.merchantKey,
+      category: category ?? this.category,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (merchantKey.present) {
+      map['merchant_key'] = Variable<String>(merchantKey.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryRulesCompanion(')
+          ..write('merchantKey: $merchantKey, ')
+          ..write('category: $category, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
   late final $LearnedRulesTable learnedRules = $LearnedRulesTable(this);
+  late final $CategoryRulesTable categoryRules = $CategoryRulesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1582,6 +1954,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     transactions,
     learnedRules,
+    categoryRules,
   ];
 }
 
@@ -1605,6 +1978,8 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<String> status,
       Value<String?> templateKey,
       Value<double?> confidence,
+      Value<String> category,
+      Value<String> categoryOrigin,
       Value<int> rowid,
     });
 typedef $$TransactionsTableUpdateCompanionBuilder =
@@ -1627,6 +2002,8 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<String> status,
       Value<String?> templateKey,
       Value<double?> confidence,
+      Value<String> category,
+      Value<String> categoryOrigin,
       Value<int> rowid,
     });
 
@@ -1726,6 +2103,16 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<double> get confidence => $composableBuilder(
     column: $table.confidence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryOrigin => $composableBuilder(
+    column: $table.categoryOrigin,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1828,6 +2215,16 @@ class $$TransactionsTableOrderingComposer
     column: $table.confidence,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryOrigin => $composableBuilder(
+    column: $table.categoryOrigin,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TransactionsTableAnnotationComposer
@@ -1906,6 +2303,14 @@ class $$TransactionsTableAnnotationComposer
     column: $table.confidence,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryOrigin => $composableBuilder(
+    column: $table.categoryOrigin,
+    builder: (column) => column,
+  );
 }
 
 class $$TransactionsTableTableManager
@@ -1954,6 +2359,8 @@ class $$TransactionsTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<String?> templateKey = const Value.absent(),
                 Value<double?> confidence = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<String> categoryOrigin = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TransactionsCompanion(
                 id: id,
@@ -1974,6 +2381,8 @@ class $$TransactionsTableTableManager
                 status: status,
                 templateKey: templateKey,
                 confidence: confidence,
+                category: category,
+                categoryOrigin: categoryOrigin,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1996,6 +2405,8 @@ class $$TransactionsTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<String?> templateKey = const Value.absent(),
                 Value<double?> confidence = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<String> categoryOrigin = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TransactionsCompanion.insert(
                 id: id,
@@ -2016,6 +2427,8 @@ class $$TransactionsTableTableManager
                 status: status,
                 templateKey: templateKey,
                 confidence: confidence,
+                category: category,
+                categoryOrigin: categoryOrigin,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -2332,6 +2745,179 @@ typedef $$LearnedRulesTableProcessedTableManager =
       RuleRow,
       PrefetchHooks Function()
     >;
+typedef $$CategoryRulesTableCreateCompanionBuilder =
+    CategoryRulesCompanion Function({
+      required String merchantKey,
+      required String category,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$CategoryRulesTableUpdateCompanionBuilder =
+    CategoryRulesCompanion Function({
+      Value<String> merchantKey,
+      Value<String> category,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$CategoryRulesTableFilterComposer
+    extends Composer<_$AppDatabase, $CategoryRulesTable> {
+  $$CategoryRulesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get merchantKey => $composableBuilder(
+    column: $table.merchantKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CategoryRulesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CategoryRulesTable> {
+  $$CategoryRulesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get merchantKey => $composableBuilder(
+    column: $table.merchantKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CategoryRulesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CategoryRulesTable> {
+  $$CategoryRulesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get merchantKey => $composableBuilder(
+    column: $table.merchantKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$CategoryRulesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CategoryRulesTable,
+          CategoryRuleRow,
+          $$CategoryRulesTableFilterComposer,
+          $$CategoryRulesTableOrderingComposer,
+          $$CategoryRulesTableAnnotationComposer,
+          $$CategoryRulesTableCreateCompanionBuilder,
+          $$CategoryRulesTableUpdateCompanionBuilder,
+          (
+            CategoryRuleRow,
+            BaseReferences<_$AppDatabase, $CategoryRulesTable, CategoryRuleRow>,
+          ),
+          CategoryRuleRow,
+          PrefetchHooks Function()
+        > {
+  $$CategoryRulesTableTableManager(_$AppDatabase db, $CategoryRulesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CategoryRulesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CategoryRulesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CategoryRulesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> merchantKey = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CategoryRulesCompanion(
+                merchantKey: merchantKey,
+                category: category,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String merchantKey,
+                required String category,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CategoryRulesCompanion.insert(
+                merchantKey: merchantKey,
+                category: category,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CategoryRulesTable, CategoryRuleRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CategoryRulesTable,
+                    CategoryRuleRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CategoryRulesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CategoryRulesTable,
+      CategoryRuleRow,
+      $$CategoryRulesTableFilterComposer,
+      $$CategoryRulesTableOrderingComposer,
+      $$CategoryRulesTableAnnotationComposer,
+      $$CategoryRulesTableCreateCompanionBuilder,
+      $$CategoryRulesTableUpdateCompanionBuilder,
+      (
+        CategoryRuleRow,
+        BaseReferences<_$AppDatabase, $CategoryRulesTable, CategoryRuleRow>,
+      ),
+      CategoryRuleRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2340,4 +2926,6 @@ class $AppDatabaseManager {
       $$TransactionsTableTableManager(_db, _db.transactions);
   $$LearnedRulesTableTableManager get learnedRules =>
       $$LearnedRulesTableTableManager(_db, _db.learnedRules);
+  $$CategoryRulesTableTableManager get categoryRules =>
+      $$CategoryRulesTableTableManager(_db, _db.categoryRules);
 }

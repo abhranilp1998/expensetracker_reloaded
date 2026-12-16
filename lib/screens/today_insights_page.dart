@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../domain/categories/transaction_category.dart';
+import '../theme/transaction_palette.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:expensetracker_reloaded/data/txn_view.dart';
@@ -178,6 +180,13 @@ class TodayInsightsPage extends ConsumerWidget {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
                       child: LinearProgressIndicator(
+                        color: TransactionPalette.accent(
+                          TransactionCategory.values.firstWhere(
+                            (c) => c.label == e.key,
+                            orElse: () => TransactionCategory.other,
+                          ),
+                          theme.brightness,
+                        ),
                         value: frac.clamp(0.0, 1.0),
                         minHeight: 8,
                       ),

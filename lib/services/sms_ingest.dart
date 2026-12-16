@@ -1,6 +1,7 @@
 import '../data/repositories/transaction_repository.dart';
 import '../domain/sms/parsed_sms.dart';
 import '../domain/sms/sms_classifier.dart';
+import '../domain/categories/transaction_category.dart';
 import 'package:expensetracker_reloaded/utils/money.dart';
 
 /// Counts returned by an SMS import/ingest run (inserted, duplicate, review, ignored).
@@ -10,13 +11,15 @@ class IngestResult {
   final TxnType type;
   final String? merchant;
   final String dedupeHash;
+  final TransactionCategory category;
   const IngestResult(
     this.decision,
     this.amountMinor,
     this.type,
     this.merchant,
-    this.dedupeHash,
-  );
+    this.dedupeHash, {
+    this.category = TransactionCategory.other,
+  });
   double get amount => amountMinor / 100;
 }
 
@@ -98,6 +101,7 @@ Future<({IngestStatus status, IngestResult? result})> ingestSmsWithStatus(
     ),
   );
   if (!inserted) return (status: IngestStatus.duplicate, result: null);
+  final stored = await repo.byDedupeHash(c.dedupeHash);
   return (
     status: c.decision == Decision.accept
         ? IngestStatus.added
@@ -108,6 +112,7 @@ Future<({IngestStatus status, IngestResult? result})> ingestSmsWithStatus(
       type,
       c.merchant,
       c.dedupeHash,
+      category: TransactionCategory.fromId(stored?.category),
     ),
   );
 }

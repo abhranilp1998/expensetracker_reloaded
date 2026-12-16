@@ -13,6 +13,9 @@ Map<String, dynamic> txnToMap(TxnRow r) => {
   'merchant': r.merchant ?? '',
   'note': r.note ?? '',
   'sender': r.sender ?? '',
+  'category': r.category,
+  'categoryOrigin': r.categoryOrigin,
+  'status': r.status,
 };
 
 /// Case-insensitive match on merchant, note, sender, message or amount.

@@ -1,5 +1,6 @@
 import '../../data/db/app_database.dart';
 import 'summary.dart';
+import '../categories/transaction_category.dart';
 
 /// Insights derived from today's (and comparison) transactions.
 class DayInsights {
@@ -32,15 +33,7 @@ class DayInsights {
 }
 
 String categoryLabel(TxnRow r) {
-  final m = r.merchant?.trim();
-  if (m != null && m.isNotEmpty) return m;
-  final s = r.sender?.trim();
-  if (s != null && s.isNotEmpty) return s;
-  final n = r.note?.trim();
-  if (n != null && n.isNotEmpty) {
-    return n.length > 24 ? '${n.substring(0, 24)}…' : n;
-  }
-  return r.source == 'manual' ? 'Manual' : 'Other';
+  return TransactionCategory.fromId(r.category).label;
 }
 
 DayInsights buildDayInsights({

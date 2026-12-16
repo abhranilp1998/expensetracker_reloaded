@@ -12,6 +12,12 @@ val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
+val ciKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+val hasCiSigning = !ciKeystorePath.isNullOrBlank()
+val requireReleaseSigning = System.getenv("LEDGERLY_REQUIRE_RELEASE_SIGNING") == "true"
+require(!requireReleaseSigning || hasCiSigning || keystorePropertiesFile.exists()) {
+    "Release signing is required. Configure the existing release keystore before publishing."
+}
 
 android {
     namespace = "com.abhranil.ledgerly"
@@ -42,7 +48,12 @@ android {
 
     signingConfigs {
         create("release") {
-            if (keystorePropertiesFile.exists()) {
+            if (hasCiSigning) {
+                storeFile = file(ciKeystorePath!!)
+                storePassword = requireNotNull(System.getenv("ANDROID_KEYSTORE_PASSWORD"))
+                keyAlias = requireNotNull(System.getenv("ANDROID_KEY_ALIAS"))
+                keyPassword = requireNotNull(System.getenv("ANDROID_KEY_PASSWORD"))
+            } else if (keystorePropertiesFile.exists()) {
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
                 storeFile = file(keystoreProperties["storeFile"] as String)
@@ -53,7 +64,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
+            signingConfig = if (hasCiSigning || keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
