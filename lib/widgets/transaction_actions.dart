@@ -5,6 +5,7 @@ import 'package:expensetracker_reloaded/providers/providers.dart';
 import 'package:expensetracker_reloaded/utils/money.dart';
 import 'package:expensetracker_reloaded/widgets/add_transaction_sheet.dart';
 import 'package:expensetracker_reloaded/services/app_settings.dart';
+import '../domain/categories/transaction_category.dart';
 
 /// Edit / delete for one transaction row (bug #8).
 /// [txn] is the map from `txnToMap` (needs 'id', 'amountMinor', 'type', 'note').
@@ -20,10 +21,14 @@ Future<void> editTransaction(
   final note = (txn['note'] as String?) ?? '';
   final entry = await showAddTransactionSheet(
     context,
+    merchant: txn['merchant'] as String?,
     initial: ManualEntry(
       amountMinor: txn['amountMinor'] as int,
       type: txn['type'] as String,
       note: note.isEmpty ? null : note,
+      category: txn['categoryOrigin'] == 'user'
+          ? TransactionCategory.fromId(txn['category'] as String?)
+          : null,
     ),
   );
   if (entry == null) return;
@@ -34,6 +39,9 @@ Future<void> editTransaction(
         amountMinor: entry.amountMinor,
         type: entry.type,
         note: entry.note,
+        category: entry.category,
+        autoCategory: entry.category == null,
+        rememberCategory: entry.rememberCategory,
       );
   if (context.mounted) {
     ScaffoldMessenger.of(

@@ -2,10 +2,18 @@ import 'package:flutter/material.dart';
 
 import 'package:expensetracker_reloaded/utils/money.dart';
 import 'package:expensetracker_reloaded/services/app_settings.dart';
+import '../domain/categories/transaction_category.dart';
+import '../theme/transaction_palette.dart';
 
 /// Result of the manual-entry sheet.
 class ManualEntry {
-  const ManualEntry({required this.amountMinor, required this.type, this.note});
+  const ManualEntry({
+    required this.amountMinor,
+    required this.type,
+    this.note,
+    this.category,
+    this.rememberCategory = false,
+  });
 
   /// Exact amount in minor units (paise). Use this for storage.
   final int amountMinor;
@@ -14,6 +22,10 @@ class ManualEntry {
   double get amount => amountMinor / 100;
   final String type; // 'debit' | 'credit'
   final String? note;
+
+  /// Null means automatic recognition, including any saved merchant rule.
+  final TransactionCategory? category;
+  final bool rememberCategory;
 }
 
 /// Bottom sheet for entering a transaction by hand.
@@ -21,18 +33,20 @@ class ManualEntry {
 Future<ManualEntry?> showAddTransactionSheet(
   BuildContext context, {
   ManualEntry? initial,
+  String? merchant,
 }) {
   return showModalBottomSheet<ManualEntry>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _AddTransactionSheet(initial: initial),
+    builder: (_) => _AddTransactionSheet(initial: initial, merchant: merchant),
   );
 }
 
 class _AddTransactionSheet extends StatefulWidget {
-  const _AddTransactionSheet({this.initial});
+  const _AddTransactionSheet({this.initial, this.merchant});
   final ManualEntry? initial;
+  final String? merchant;
 
   @override
   State<_AddTransactionSheet> createState() => _AddTransactionSheetState();
@@ -43,6 +57,8 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
   final _note = TextEditingController();
   String _type = 'debit';
   String? _error;
+  TransactionCategory? _category;
+  bool _rememberCategory = false;
 
   bool get _editing => widget.initial != null;
 
@@ -54,6 +70,7 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
       _amount.text = (i.amountMinor / 100).toStringAsFixed(2);
       _note.text = i.note ?? '';
       _type = i.type;
+      _category = i.category;
     }
   }
 
@@ -79,6 +96,8 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
         amountMinor: parsed.minor!,
         type: _type,
         note: note.isEmpty ? null : note,
+        category: _category,
+        rememberCategory: _rememberCategory,
       ),
     );
   }
@@ -134,6 +153,56 @@ class _AddTransactionSheetState extends State<_AddTransactionSheet> {
               onSubmitted: (_) => _submit(),
               decoration: const InputDecoration(labelText: 'Note (optional)'),
             ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: const Key('categoryField'),
+              initialValue: _category?.name ?? 'automatic',
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Category'),
+              items: [
+                const DropdownMenuItem(
+                  value: 'automatic',
+                  child: Text('Automatic'),
+                ),
+                for (final category in TransactionCategory.values)
+                  DropdownMenuItem(
+                    value: category.name,
+                    child: Row(
+                      children: [
+                        Icon(
+                          TransactionPalette.icon(category),
+                          size: 18,
+                          color: TransactionPalette.accent(
+                            category,
+                            Theme.of(context).brightness,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(category.label),
+                      ],
+                    ),
+                  ),
+              ],
+              onChanged: (value) => setState(() {
+                _category = value == 'automatic'
+                    ? null
+                    : TransactionCategory.fromId(value);
+              }),
+            ),
+            if (merchantCategoryKey(widget.merchant).isNotEmpty)
+              CheckboxListTile(
+                key: const Key('rememberCategory'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  _category == null
+                      ? 'Reset saved category for this merchant'
+                      : 'Use this category for future transactions from this merchant',
+                ),
+                subtitle: Text(widget.merchant!),
+                value: _rememberCategory,
+                onChanged: (value) =>
+                    setState(() => _rememberCategory = value ?? false),
+              ),
             const SizedBox(height: 16),
             FilledButton(
               key: const Key('saveTxn'),

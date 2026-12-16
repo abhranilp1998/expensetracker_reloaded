@@ -147,6 +147,8 @@ void main() {
         deleted: false,
         syncStatus: 'pending',
         schemaVersion: 1,
+        category: 'other',
+        categoryOrigin: 'fallback',
         status: 'confirmed',
         note: 'prior-period purchase',
       );

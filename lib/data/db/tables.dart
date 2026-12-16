@@ -24,6 +24,9 @@ class Transactions extends Table {
   TextColumn get status => text().withDefault(const Constant('confirmed'))();
   TextColumn get templateKey => text().nullable()();
   RealColumn get confidence => real().nullable()();
+  TextColumn get category => text().withDefault(const Constant('other'))();
+  TextColumn get categoryOrigin =>
+      text().withDefault(const Constant('fallback'))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -45,4 +48,15 @@ class LearnedRules extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// Category preferences are separate from debit/credit/ignore SMS rules.
+@DataClassName('CategoryRuleRow')
+class CategoryRules extends Table {
+  TextColumn get merchantKey => text()();
+  TextColumn get category => text()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {merchantKey};
 }

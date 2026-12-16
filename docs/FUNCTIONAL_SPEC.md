@@ -63,8 +63,8 @@ Otherwise it opens Home. Onboarding doesn't appear again unless the app data is 
 - **vs yesterday:** % change against yesterday's spend.
 - **vs avg of previous 7 days:** % change against the daily average of the 7 *complete* days
   before today (today is excluded).
-- **By category:** today's debits grouped by a label. The label is the merchant, then the
-  sender, then the note (cut to 24 chars), then "Manual"/"Other".
+- **By category:** today's debits grouped by their persisted spending category,
+  with the same category accents as transaction cards. Unknown matches are Other.
 - **By hour:** today's spend across 24 hours.
 - **Top debits:** today's 5 largest expenses.
 
@@ -144,8 +144,11 @@ A finished scan sets `smsInboxImportV1=true` (import done). A cancelled or faile
 scan doesn't. Running a scan again is safe because duplicates are skipped.
 
 ### 2.10 Add / edit transaction sheet
-- **Expense / Income** toggle, **Amount (symbol)**, **Note (optional)**, **Save**.
+- **Expense / Income** toggle, **Amount (symbol)**, **Note (optional)**,
+  **Category** (Automatic or a category), **Save**.
 - Editing uses the same sheet, pre-filled, with the title "Edit transaction".
+- Merchant entries can remember a selected category for future matches. Select
+  Automatic and the reset checkbox to remove a saved merchant preference.
 
 ---
 
@@ -228,11 +231,14 @@ scan doesn't. Running a scan again is safe because duplicates are skipped.
 
 ### 3.6 Notifications
 - Sent for live SMS only, and only when Settings → Notifications is on:
-  - Confirmed: "Transaction detected" with "₹… spent · merchant" or "₹… received".
+  - Confirmed: category and "Expense detected" / "Income detected" with "₹… spent · merchant" or "₹… received".
   - Uncertain: "Needs review" with "₹… — tap to review".
 - **Tapping "Needs review"** opens the app on the **Review tab** and closes any page open on top.
   This works when the app is running, in the background, or fully closed (cold start).
 - Other notifications just open the app.
+- Category accents and labels match the shared in-app palette. Notifications use
+  expanded text, a monochrome receipt icon and private lock-screen visibility.
+  Existing Android channel sound/mute settings are retained.
 
 ### 3.7 Back navigation
 - On Activity, Review or Settings, Back goes to Home. On Home, Back leaves the app.
@@ -325,7 +331,10 @@ the app explains how to allow it. See `docs/SIDELOAD_ANDROID.md`.
 - **SQLite (Drift) database:**
   - `Transactions`: amount in paise, type, source (sms / import / manual / migrated), time
     (UTC ms), sender, merchant, note, **raw SMS body**, dedupe hash, status
-    (confirmed / review), template key, confidence, a soft-delete flag and sync fields.
+    (confirmed / review), template key, confidence, category and category origin,
+    a soft-delete flag and sync fields.
+  - `CategoryRules`: exact normalised merchant keys and saved category preferences,
+    separate from financial decision rules.
   - `LearnedRules`: template key, sender, action and a **masked** sample.
 - **SharedPreferences:** the settings in §5, the Debug PIN hash and salt (never the PIN
   itself), and the local event log (last 500 events).
@@ -338,8 +347,11 @@ the app explains how to allow it. See `docs/SIDELOAD_ANDROID.md`.
 
 ## 8. Known limitations
 
-- Categories in Insights are labels based on merchant or sender. There are no user
-  categories or budgets.
+- Categories use local merchant recognition and user corrections, including saved
+  exact-merchant preferences for future transactions. Unknown or ambiguous matches
+  remain Other. Add/Edit supports a category or Automatic; Insights groups spending
+  by the persisted categories. There are no budgets or arbitrary custom categories.
+  See [category and notification behaviour](TRANSACTION_CATEGORIES_AND_NOTIFICATIONS.md).
 - Currency is symbol-only. There is no conversion and no per-transaction currency.
 - Event Logs → Export is not implemented ("coming soon").
 - *Storage Info* in About is static text.

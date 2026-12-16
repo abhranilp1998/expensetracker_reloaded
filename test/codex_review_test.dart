@@ -35,6 +35,8 @@ TxnRow txn(String id, DateTime at, int minor, {String status = 'confirmed'}) =>
       syncStatus: 'pending',
       schemaVersion: 1,
       status: status,
+      category: 'other',
+      categoryOrigin: 'fallback',
       sender: 'VM-HDFCBK',
       rawBody: 'Rs.120.50 payment information',
     );

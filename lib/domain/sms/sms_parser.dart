@@ -64,9 +64,32 @@ class SmsParser {
   );
 
   static final _merchant = RegExp(
-    r'\b(?:at|to|towards|on)\s+([A-Za-z0-9&.\- ]{2,40}?)(?=\s+(?:on|via|ref|upi|for|avl|from|using|\.|,)|[.,]|$)',
+    r'\b(at|to|towards|on)\s+(?:VPA\s+)?([\p{L}\p{N}\p{M}&@._\- ]{2,80}?)(?=\s+(?:at|to|towards|on|via|ref(?:erence)?(?:no)?|upi|for|avl|from|using)\b|\s*[(),.;]|$)',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  static final _notMerchant = RegExp(
+    r'^(?:\d|date\b|(?:your\s+)?(?:a/?c|acct|account)\b)|\b(?:bank\s+card|card\s+(?:no|xx))',
     caseSensitive: false,
   );
+
+  String? _extractMerchant(String text) {
+    final matches = _merchant.allMatches(text).toList();
+    // Dates/card boilerplate commonly precede the actual "at/to" merchant.
+    // Prefer those explicit counterparties over the less-specific "on" form.
+    for (final onForm in [false, true]) {
+      for (final match in matches) {
+        if ((match.group(1)!.toLowerCase() == 'on') != onForm) continue;
+        final candidate = match.group(2)!.trim();
+        if (_notMerchant.hasMatch(candidate)) {
+          continue;
+        }
+        return candidate;
+      }
+    }
+    return null;
+  }
 
   ParsedSms? parse({
     required String body,
@@ -99,7 +122,7 @@ class SmsParser {
       if (amountMinor == null || amountMinor <= 0) return null;
 
       final reference = _ref.firstMatch(text)?.group(1);
-      final merchant = _merchant.firstMatch(text)?.group(1)?.trim();
+      final merchant = _extractMerchant(text);
 
       return ParsedSms(
         amountMinor: amountMinor,
@@ -141,7 +164,7 @@ class SmsParser {
       amountMinor: _firstTxnAmount(text),
       typeGuess: type,
       reference: _ref.firstMatch(text)?.group(1),
-      merchant: _merchant.firstMatch(text)?.group(1)?.trim(),
+      merchant: _extractMerchant(text),
       isOtp: _otp.hasMatch(text),
       isFailed: _failed.hasMatch(text),
       isReminder: _reminder.hasMatch(text),
